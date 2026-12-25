@@ -10,6 +10,13 @@ def data_dir() -> str:
     return tempfile.gettempdir() if os.environ.get("VERCEL") else "data"
 
 
+def shared_database(site_key: str) -> tuple[str, str] | None:
+    """(address, token) of an edition's hosted database. Without one, the edition uses a local file."""
+    prefix = f"{site_key.upper()}_TURSO"
+    url = os.environ.get(f"{prefix}_DATABASE_URL")
+    return (url, os.environ.get(f"{prefix}_AUTH_TOKEN", "")) if url else None
+
+
 def demo_mode() -> bool:
     """Demo mode fills empty databases with sample activity and shows sample logins."""
     return os.environ.get("QUEUELESS_DEMO", "1") != "0"

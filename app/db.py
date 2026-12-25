@@ -1,11 +1,12 @@
-"""SQLite access. Each edition has its own database file, so bank and hospital data never mix."""
+"""SQLite access. Each edition has its own database (a file, or a hosted one), so bank and hospital data never mix."""
 import os
 import sqlite3
 from contextlib import contextmanager
 
-from app import config
+from app import config, remote
 
 _ready: set[str] = set()
+_tokens: dict[str, str] = {}  # hosted database address -> access token
 
 # Migrations run in order; PRAGMA user_version records how many have been applied.
 # Never edit a released entry: append a new one.
@@ -125,10 +126,15 @@ CREATE TABLE sessions (
 
 
 def path_for(site_key: str) -> str:
+    if shared := config.shared_database(site_key):
+        url, _tokens[url] = shared
+        return url
     return os.path.join(config.data_dir(), f"{site_key}.db")
 
 
-def connect(path: str) -> sqlite3.Connection:
+def connect(path: str) -> sqlite3.Connection | remote.Connection:
+    if remote.is_remote(path):
+        return remote.Connection(path, _tokens.get(path, ""))
     conn = sqlite3.connect(path, isolation_level=None, check_same_thread=False, timeout=5)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA busy_timeout=5000")
@@ -139,20 +145,25 @@ def connect(path: str) -> sqlite3.Connection:
 
 
 def init_db(path: str) -> None:
-    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    if not remote.is_remote(path):
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     conn = connect(path)
     try:
-        for version, script in enumerate(MIGRATIONS, start=1):
-            if conn.execute("PRAGMA user_version").fetchone()[0] >= version:
-                continue
-            with transaction(conn):
-                # Re-check under the write lock: another process may have just migrated.
-                if conn.execute("PRAGMA user_version").fetchone()[0] < version:
-                    for statement in _statements(script):
-                        conn.execute(statement)
-                    conn.execute(f"PRAGMA user_version = {version}")
+        migrate(conn)
     finally:
         conn.close()
+
+
+def migrate(conn: sqlite3.Connection) -> None:
+    for version, script in enumerate(MIGRATIONS, start=1):
+        if conn.execute("PRAGMA user_version").fetchone()[0] >= version:
+            continue
+        with transaction(conn):
+            # Re-check under the write lock: another process may have just migrated.
+            if conn.execute("PRAGMA user_version").fetchone()[0] < version:
+                for statement in _statements(script):
+                    conn.execute(statement)
+                conn.execute(f"PRAGMA user_version = {version}")
 
 
 def _statements(script: str):

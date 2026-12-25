@@ -9,8 +9,10 @@ A live queue management system for banks, hospitals and universities.
 ![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
-![Tests: 104 passing](https://img.shields.io/badge/tests-104%20passing-2ea44f)
+![Tests: 111 passing](https://img.shields.io/badge/tests-111%20passing-2ea44f)
 ![No build step](https://img.shields.io/badge/frontend-no%20build%20step-555)
+
+### [Try it live: queuelessapp.vercel.app](https://queuelessapp.vercel.app)
 
 [Quick start](#quick-start) · [Tour](#a-two-minute-tour) · [How it works](#how-it-works) · [API](#api) · [Tests](#tests)
 
@@ -196,7 +198,7 @@ seconds, so they keep working if the stream is blocked.
 | Layer | Choice | Why |
 |---|---|---|
 | Backend | Python, FastAPI, Pydantic v2 | Typed requests and automatic API docs |
-| Database | SQLite through the standard library | Nothing to install; safety rules live in plain SQL |
+| Database | SQLite through the standard library; optionally hosted SQLite ([Turso](https://turso.tech)) | Nothing to install; the same safety rules in plain SQL run in both places |
 | Frontend | Plain ES modules and CSS | No build step, no CDN; works offline apart from `/docs` |
 | Live updates | Server-sent events | One-way updates without WebSocket complexity |
 | Tests | pytest, with real threads | Races are tested, not assumed |
@@ -227,6 +229,7 @@ start with `/api/bank`, `/api/hospital` or `/api/campus`. Errors are always
 | `QUEUELESS_ADMIN_PASSCODE` | random, printed once | First manager's passcode when demo mode is off |
 | `QUEUELESS_DATA_DIR` | `data` | Folder for `bank.db`, `hospital.db` and `campus.db` |
 | `QUEUELESS_PUBLIC_URL` | address of the request | Address inside ticket QR codes |
+| `BANK_TURSO_DATABASE_URL`, `BANK_TURSO_AUTH_TOKEN` | none | Use a hosted database instead of `bank.db`. Same for `HOSPITAL_` and `CAMPUS_` |
 
 > [!IMPORTANT]
 > Set `QUEUELESS_DEMO=0` before the first real start, because the demo passcode is public. A database
@@ -241,8 +244,9 @@ start with `/api/bank`, `/api/hospital` or `/api/campus`. Errors are always
 .\.venv\Scripts\python -m pytest -q
 ```
 
-104 tests. The concurrency ones use real threads with separate connections: 30 people joining at once,
-five counters calling one person, and finish, no-show and transfer racing for the same ticket.
+111 tests. The concurrency ones use real threads with separate connections: 30 people joining at once,
+five counters calling one person, and finish, no-show and transfer racing for the same ticket. Set
+`QUEUELESS_TEST_HOSTED=1` to run the same tests through the hosted-database connection.
 
 ## Project structure
 
@@ -253,6 +257,7 @@ app/
   routers/        public.py, desk.py, manage.py (by role) and pages.py (HTML)
   live.py         server-sent events
   db.py           connections, migrations, transactions
+  remote.py       the same connection for a hosted database
   static/         one script per screen, a shared base stylesheet and one per edition
 tests/            pytest suite
 docs/             screenshots and diagrams
@@ -269,8 +274,12 @@ index.py          entry point for Vercel
 - Estimates cannot foresee future arrivals; a rush of urgent cases will lengthen them.
 - Deleting a counter returns its current ticket to the line. Deleting a queue deletes its tickets.
 - SQLite suits one site on one server. Several sites would need Postgres.
-- On Vercel (`index.py`, `vercel.json`) data sits in a temporary folder and can vanish, so use it for
-  demos only.
+- On Vercel (`index.py`, `vercel.json`) many copies of the app run at once and none keeps files, so
+  each edition needs its hosted database variables. Without them, data sits in a temporary folder and
+  can vanish. [`app/remote.py`](app/remote.py) speaks Turso's HTTP protocol directly, so there is no
+  extra package. If a hosted connection breaks while a change is being saved, the person sees an error
+  and should check their ticket before trying again.
+- The live demo is public, including its sign-in, so anyone can change or reset its sample data.
 
 ## Credits
 

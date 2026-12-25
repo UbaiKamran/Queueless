@@ -5,11 +5,12 @@ made it. Clients get the revision number and refetch the view they show. One cac
 by every screen connected to this process.
 """
 import asyncio
+import os
 import time
 
 from app import db
 
-POLL_SECONDS = 0.4
+POLL_SECONDS = 1.0 if os.environ.get("VERCEL") else 0.4  # a hosted database is asked less often
 HEARTBEAT_SECONDS = 15
 # Browsers reconnect by themselves; ending streams now and then frees dead connections.
 LIFETIME_SECONDS = 240

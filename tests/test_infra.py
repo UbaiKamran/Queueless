@@ -1,4 +1,5 @@
 import asyncio
+import os
 import sqlite3
 
 import pytest
@@ -8,6 +9,7 @@ from app.live import stream
 from tests.helpers import join, make_counter, make_queue
 
 
+@pytest.mark.skipif(os.environ.get("QUEUELESS_TEST_HOSTED") == "1", reason="settings of a local file")
 def test_pragmas(conn):
     assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
     assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1

@@ -1,3 +1,5 @@
+import os
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -22,6 +24,18 @@ def isolated(tmp_path, monkeypatch):
     monkeypatch.setenv("QUEUELESS_DATA_DIR", str(tmp_path))
     monkeypatch.setenv("QUEUELESS_DEMO", "0")
     monkeypatch.setenv("QUEUELESS_ADMIN_PASSCODE", PASSCODE)
+    # QUEUELESS_TEST_HOSTED=1 runs every test through the hosted-database connection instead of a file.
+    if os.environ.get("QUEUELESS_TEST_HOSTED") != "1":
+        yield
+        return
+    from tests.hosted import Hosted
+
+    server = Hosted(tmp_path)
+    for site in ("bank", "hospital", "campus"):
+        monkeypatch.setenv(f"{site.upper()}_TURSO_DATABASE_URL", server.url(site))
+        monkeypatch.setenv(f"{site.upper()}_TURSO_AUTH_TOKEN", server.TOKEN)
+    yield
+    server.stop()
 
 
 @pytest.fixture

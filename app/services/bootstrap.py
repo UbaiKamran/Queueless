@@ -78,6 +78,10 @@ NOTES = {
 }
 
 
+# Children before parents, so rows can be deleted in this order and added in reverse.
+DAY_TABLES = ("service_log", "tickets", "counter_queues", "counters", "queues", "events")
+
+
 def prepare(path: str, site_key: str) -> None:
     """Give a brand-new database its first manager (and sample data in demo mode)."""
     site = get_site(site_key)
@@ -104,12 +108,36 @@ def prepare(path: str, site_key: str) -> None:
 
 def reset_demo(conn: sqlite3.Connection, site: Site) -> None:
     """Replace services, counters and tickets with a busy sample day. Staff accounts are kept."""
+    if isinstance(conn, sqlite3.Connection):
+        with db.transaction(conn):
+            _clear(conn)
+        _fill(conn, site)
+        return
+    # Hosted database: thousands of small steps would each cross the network, so prepare the day here
+    # and send it in one go. Nobody ever sees it half done.
+    draft = db.connect(":memory:")
+    try:
+        db.migrate(draft)
+        _fill(draft, site)
+        with db.transaction(conn):
+            _clear(conn)
+            for table in reversed(DAY_TABLES):
+                rows = [tuple(r) for r in draft.execute(f"SELECT * FROM {table}")]
+                if rows:
+                    conn.executemany(f"INSERT INTO {table} VALUES ({', '.join('?' * len(rows[0]))})", rows)
+    finally:
+        draft.close()
+
+
+def _clear(conn: sqlite3.Connection) -> None:
+    for table in DAY_TABLES:
+        conn.execute(f"DELETE FROM {table}")
+    db.set_meta(conn, AUTOPILOT, "0")
+
+
+def _fill(conn: sqlite3.Connection, site: Site) -> None:
     rng = random.Random(7)
     now = clock.now()
-    with db.transaction(conn):
-        for table in ("service_log", "tickets", "counter_queues", "counters", "queues", "events"):
-            conn.execute(f"DELETE FROM {table}")
-        db.set_meta(conn, AUTOPILOT, "0")
     by_prefix = {}
     waiting_plan = {}
     for name, prefix, seconds, description, location, bring, waiting in SERVICES[site.key]:
@@ -223,6 +251,14 @@ def set_autopilot(conn: sqlite3.Connection, on: bool) -> None:
 
 def autopilot_on(conn: sqlite3.Connection) -> bool:
     return db.get_meta(conn, AUTOPILOT, "0") == "1"
+
+
+def claim_beat(conn: sqlite3.Connection, seconds: int) -> bool:
+    """True for one caller per beat, however many copies of the app share this database."""
+    return conn.execute(
+        "INSERT INTO meta VALUES ('autopilot_beat', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value "
+        "WHERE CAST(value AS INTEGER) <= CAST(excluded.value AS INTEGER) - ?", (str(clock.now()), seconds),
+    ).rowcount == 1
 
 
 def autopilot_step(conn: sqlite3.Connection, site: Site, rng: random.Random) -> None:

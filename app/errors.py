@@ -55,7 +55,7 @@ def install_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(sqlite3.OperationalError)
     async def busy_error(_: Request, exc: sqlite3.OperationalError):
-        if "locked" in str(exc) or "busy" in str(exc):
+        if any(word in str(exc) for word in ("locked", "busy", "unreachable")):
             return _body(503, "database_busy", "database is busy, retry the request")
         return _internal(exc)
 

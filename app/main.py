@@ -14,6 +14,7 @@ from app.services import bootstrap
 from app.sites import SITES, get_site
 
 log = logging.getLogger("queueless")
+BEAT_SECONDS = 3
 
 SECURITY_HEADERS = {
     b"x-content-type-options": b"nosniff",
@@ -50,7 +51,7 @@ class SecurityHeaders:
 def _autopilot_beat(site_key: str, rng: random.Random) -> None:
     conn = db.connect(db.ensure_ready(site_key))
     try:
-        if bootstrap.autopilot_on(conn):
+        if bootstrap.autopilot_on(conn) and bootstrap.claim_beat(conn, BEAT_SECONDS):
             bootstrap.autopilot_step(conn, get_site(site_key), rng)
     finally:
         conn.close()
@@ -59,7 +60,7 @@ def _autopilot_beat(site_key: str, rng: random.Random) -> None:
 async def _autopilot() -> None:
     rng = random.Random()
     while True:
-        await asyncio.sleep(3)
+        await asyncio.sleep(BEAT_SECONDS)
         for site_key in SITES:
             try:
                 await asyncio.to_thread(_autopilot_beat, site_key, rng)
