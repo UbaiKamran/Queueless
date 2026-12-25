@@ -1,0 +1,8 @@
+flowchart LR
+    S["Screens<br/>phone, kiosk, waiting room,<br/>staff desk, manager"] -->|requests| API["FastAPI routers"]
+    API --> T["Tickets<br/>state changes"]
+    API --> E["Engine<br/>order, estimates, advice"]
+    T --> DB[("SQLite<br/>one file per edition")]
+    E --> DB
+    DB -->|revision number| L["Server-sent events"]
+    L -.->|refetch| S

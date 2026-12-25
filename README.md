@@ -142,19 +142,7 @@ in a second terminal.
 
 ## How it works
 
-```mermaid
-flowchart LR
-    V[Visitor phone or kiosk] --> API
-    D[Waiting-room screen] --> API
-    S[Staff desk] --> API
-    M[Manager] --> API
-    API[FastAPI routers] --> T[Tickets: state changes]
-    API --> E[Engine: order, estimates, advice]
-    T --> DB[(One SQLite file per edition)]
-    E --> DB
-    DB -- revision number --> L[Server-sent events]
-    L -. something changed, refetch .-> V & D & S & M
-```
+<img src="docs/diagrams/architecture.png" alt="Screens send requests to the FastAPI routers. Tickets and the engine use one SQLite file per edition. Changes reach the screens through server-sent events." width="880">
 
 ### Who is next
 
@@ -187,19 +175,7 @@ suggests the one that helps most, putting services nobody covers first.
 - A unique index makes the database itself refuse two people at one counter.
 - Joining accepts an `Idempotency-Key`, so a double tap or a retry returns the same ticket.
 
-```mermaid
-stateDiagram-v2
-    [*] --> waiting: join
-    waiting --> serving: call
-    serving --> served: done
-    serving --> skipped: no-show
-    serving --> waiting: send to another service
-    skipped --> waiting: back in line, within 30 min
-    waiting --> cancelled: cancel
-    serving --> cancelled: cancel
-    served --> [*]
-    cancelled --> [*]
-```
+<img src="docs/diagrams/ticket-states.png" alt="Ticket states: waiting, serving, served, skipped and cancelled, with the actions that move between them" width="500">
 
 ### Live screens
 
@@ -279,7 +255,7 @@ app/
   db.py           connections, migrations, transactions
   static/         one script per screen, a shared base stylesheet and one per edition
 tests/            pytest suite
-docs/             screenshots
+docs/             screenshots and diagrams
 demo.py           scripted walkthrough
 index.py          entry point for Vercel
 ```
