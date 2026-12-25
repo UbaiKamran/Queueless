@@ -154,16 +154,33 @@ def init_db(path: str) -> None:
         conn.close()
 
 
+def schema_version(conn: sqlite3.Connection) -> int:
+    if isinstance(conn, sqlite3.Connection):
+        return conn.execute("PRAGMA user_version").fetchone()[0]
+    # Turso refuses PRAGMA user_version, so a hosted database keeps the number in a table.
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'schema_version'").fetchone() is None:
+        return 0
+    return conn.execute("SELECT COALESCE(MAX(version), 0) FROM schema_version").fetchone()[0]
+
+
+def _set_schema_version(conn: sqlite3.Connection, version: int) -> None:
+    if isinstance(conn, sqlite3.Connection):
+        conn.execute(f"PRAGMA user_version = {version}")
+        return
+    conn.execute("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY)")
+    conn.execute("INSERT INTO schema_version VALUES (?)", (version,))
+
+
 def migrate(conn: sqlite3.Connection) -> None:
     for version, script in enumerate(MIGRATIONS, start=1):
-        if conn.execute("PRAGMA user_version").fetchone()[0] >= version:
+        if schema_version(conn) >= version:
             continue
         with transaction(conn):
             # Re-check under the write lock: another process may have just migrated.
-            if conn.execute("PRAGMA user_version").fetchone()[0] < version:
+            if schema_version(conn) < version:
                 for statement in _statements(script):
                     conn.execute(statement)
-                conn.execute(f"PRAGMA user_version = {version}")
+                _set_schema_version(conn, version)
 
 
 def _statements(script: str):

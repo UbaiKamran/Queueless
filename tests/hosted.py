@@ -88,6 +88,12 @@ class Hosted:
             stmt = step["stmt"]
             args = ({a["name"]: _in(a["value"]) for a in stmt["named_args"]} if "named_args" in stmt
                     else [_in(a) for a in stmt.get("args", [])])
+            words = stmt["sql"].split()
+            # Turso refuses pragmas such as user_version. foreign_key_check is only used by the tests.
+            if words[0].upper() == "PRAGMA" and not words[1].startswith(("foreign_keys", "foreign_key_check")):
+                results.append({"type": "error", "error": {
+                    "message": f"SQL not allowed statement: {stmt['sql']}", "code": "SQL_PARSE_ERROR"}})
+                continue
             try:
                 cur = conn.execute(stmt["sql"], args)
                 rows = [[_out(v) for v in r] for r in cur.fetchall()]

@@ -75,7 +75,9 @@ def test_sample_day_is_sent_in_a_few_trips(server, conn):
     assert server.requests - before < 25
     assert conn.execute("SELECT COUNT(*) FROM service_log").fetchone()[0] > 50
     assert conn.execute("SELECT COUNT(*) FROM tickets WHERE status = 'waiting'").fetchone()[0] > 5
-    assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
+    stored = sqlite3.connect(f"{server.folder}/bank-hosted.db")
+    assert stored.execute("PRAGMA foreign_key_check").fetchall() == []
+    stored.close()
     assert staff.list_all(conn), "staff accounts are kept"
 
 

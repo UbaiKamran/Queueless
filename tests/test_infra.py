@@ -18,7 +18,7 @@ def test_pragmas(conn):
 
 def test_migrations_run_once(db_path, conn):
     db.init_db(db_path)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == len(db.MIGRATIONS)
+    assert db.schema_version(conn) == len(db.MIGRATIONS)
 
 
 def test_transaction_rolls_back(conn):
