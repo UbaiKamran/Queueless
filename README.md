@@ -12,13 +12,27 @@ A live queue management system for banks, hospitals and universities.
 ![Tests: 111 passing](https://img.shields.io/badge/tests-111%20passing-2ea44f)
 ![No build step](https://img.shields.io/badge/frontend-no%20build%20step-555)
 
-### [Try it live: queuelessapp.vercel.app](https://queuelessapp.vercel.app)
+[![Open the live demo](https://img.shields.io/badge/Open%20the%20live%20demo-queuelessapp.vercel.app-0b4f3c?style=for-the-badge&logo=vercel&logoColor=white)](https://queuelessapp.vercel.app)
 
-[Quick start](#quick-start) · [Tour](#a-two-minute-tour) · [How it works](#how-it-works) · [API](#api) · [Tests](#tests)
+[Live demo](#live-demo) · [Quick start](#quick-start) · [Tour](#a-two-minute-tour) · [How it works](#how-it-works) · [API](#api) · [Tests](#tests)
 
-<img src="docs/screenshots/landing.png" alt="The QueueLess start page, with a separate design for the bank, hospital and campus editions" width="880">
+<a href="https://queuelessapp.vercel.app"><img src="docs/screenshots/landing.png" alt="The QueueLess start page, with a separate design for the bank, hospital and campus editions" width="880"></a>
 
 </div>
+
+## Live demo
+
+**<https://queuelessapp.vercel.app>** runs in the browser, on a phone or a computer. Nothing to install.
+
+| Edition | Take a ticket | Waiting room | Staff desk | Manager |
+|---|:---:|:---:|:---:|:---:|
+| **Bank** | [Open](https://queuelessapp.vercel.app/bank) | [Open](https://queuelessapp.vercel.app/bank/display) | [Open](https://queuelessapp.vercel.app/bank/desk) | [Open](https://queuelessapp.vercel.app/bank/manage) |
+| **Hospital** | [Open](https://queuelessapp.vercel.app/hospital) | [Open](https://queuelessapp.vercel.app/hospital/display) | [Open](https://queuelessapp.vercel.app/hospital/desk) | [Open](https://queuelessapp.vercel.app/hospital/manage) |
+| **Campus** | [Open](https://queuelessapp.vercel.app/campus) | [Open](https://queuelessapp.vercel.app/campus/display) | [Open](https://queuelessapp.vercel.app/campus/desk) | [Open](https://queuelessapp.vercel.app/campus/manage) |
+
+Take a ticket on your phone, open the waiting room on a computer, and watch both change by themselves.
+Staff and manager pages have one-tap demo sign-in. The demo is shared and public, so please do not
+enter real personal details.
 
 ## Why QueueLess
 
