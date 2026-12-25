@@ -1,9 +1,13 @@
+import logging
 import sqlite3
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+
+
+log = logging.getLogger("queueless")
 
 
 class ApiError(Exception):
@@ -15,6 +19,11 @@ class ApiError(Exception):
 
 def _body(status: int, code: str, message: str) -> JSONResponse:
     return JSONResponse(status_code=status, content={"error": code, "message": message})
+
+
+def _internal(exc: Exception) -> JSONResponse:
+    log.error("unhandled error", exc_info=exc)
+    return _body(500, "internal_error", "something went wrong on our side")
 
 
 def _validation_message(exc: RequestValidationError) -> str:
@@ -36,15 +45,20 @@ def install_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error(_: Request, exc: StarletteHTTPException):
-        code = {404: "not_found", 405: "method_not_allowed"}.get(exc.status_code, "http_error")
+        code = {401: "unauthorized", 403: "forbidden", 404: "not_found", 405: "method_not_allowed"}.get(exc.status_code, "http_error")
         return _body(exc.status_code, code, str(exc.detail))
 
     @app.exception_handler(sqlite3.IntegrityError)
     async def integrity_error(_: Request, exc: sqlite3.IntegrityError):
-        return _body(409, "conflict", f"database constraint violated: {exc}")
+        log.warning("constraint violated: %s", exc)
+        return _body(409, "conflict", "this conflicts with existing data; reload and try again")
 
     @app.exception_handler(sqlite3.OperationalError)
     async def busy_error(_: Request, exc: sqlite3.OperationalError):
         if "locked" in str(exc) or "busy" in str(exc):
             return _body(503, "database_busy", "database is busy, retry the request")
-        raise exc
+        return _internal(exc)
+
+    @app.exception_handler(Exception)
+    async def unexpected(_: Request, exc: Exception):
+        return _internal(exc)

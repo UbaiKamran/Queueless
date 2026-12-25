@@ -1,165 +1,73 @@
-# QueueLess API examples
+# API examples
 
-All commands use bash syntax against a fresh database (`python -m uvicorn app.main:app`).
-**PowerShell users:** call `curl.exe` instead of `curl` (in PowerShell `curl` is an alias for
-`Invoke-WebRequest`), and wrap JSON bodies in single quotes with the inner double quotes escaped,
-e.g. `curl.exe -X POST ... -d '{\"name\":\"Accounts\",\"prefix\":\"A\"}'`.
-Swagger UI with a "Try it out" button for every endpoint is at http://127.0.0.1:8000/docs.
+Start the server with `python -m app`. These use bash; in PowerShell write `curl.exe`, and see `/docs`
+for a form-based alternative. The examples assume the sample data that loads on first start.
 
 ```bash
-BASE=http://127.0.0.1:8000
+BANK=http://127.0.0.1:8000/api/bank
+HOSPITAL=http://127.0.0.1:8000/api/hospital      # the university is /api/campus
+JSON='Content-Type: application/json'
 ```
 
-## 1. Create queues
+## Visitors (no sign-in)
 
 ```bash
-curl -s -X POST $BASE/queues -H "Content-Type: application/json" \
-  -d '{"name": "Accounts", "prefix": "A", "default_service_seconds": 240}'
-# {"id":1,"name":"Accounts","prefix":"A","default_service_seconds":240}
+curl $BANK/config                      # wording and priority classes
+curl $BANK/queues                      # services, people waiting, current wait
+curl $BANK/queues/1/status             # tokens in line, with positions and estimates
+curl $BANK/board                       # the waiting-room screen
 
-curl -s -X POST $BASE/queues -H "Content-Type: application/json" \
-  -d '{"name": "Loans", "prefix": "L", "default_service_seconds": 600}'
+# Take a ticket. Sending the same Idempotency-Key again returns the same ticket.
+curl -X POST $BANK/queues/1/tickets -H "$JSON" -H 'Idempotency-Key: my-first-ticket'
+
+# Use the "key" from that answer
+KEY=paste-key-here
+curl $BANK/track/$KEY
+curl -X POST $BANK/track/$KEY/sooner -H "$JSON" -d '{"priority": "assisted"}'
+curl -X POST $BANK/track/$KEY/delay    # 10 more minutes, twice at most
+curl -X POST $BANK/track/$KEY/cancel
+
+# Hospital: join and report a danger sign in one request
+curl -X POST $HOSPITAL/queues/2/tickets -H "$JSON" -d '{"red_flag": true, "note": "Chest pain"}'
+
+curl -N $BANK/stream                   # a message whenever something changes
 ```
 
-## 2. List queues
+## Staff
 
 ```bash
-curl -s $BASE/queues
+curl -c bank.txt -X POST $BANK/login -H "$JSON" -d '{"username": "agent", "passcode": "demo-1234"}'
+
+curl -b bank.txt $BANK/counters
+curl -b bank.txt -X POST $BANK/counters/2/next        # note the token it returns
+curl -b bank.txt $BANK/counters/2/desk
+
+TOKEN=C-116
+curl -b bank.txt $BANK/tickets/$TOKEN
+curl -b bank.txt -X POST $BANK/tickets/$TOKEN/recall -H "$JSON" -d '{"counter_id": 2}'
+curl -b bank.txt -X POST $BANK/tickets/$TOKEN/skip -H "$JSON" -d '{"counter_id": 2}'
+curl -b bank.txt -X POST $BANK/tickets/$TOKEN/restore                                  # they came back
+curl -b bank.txt -X POST $BANK/tickets/$TOKEN/priority -H "$JSON" -d '{"priority": "premier"}'
+curl -b bank.txt -X POST $BANK/counters/2/next
+curl -b bank.txt -X POST $BANK/tickets/$TOKEN/serve -H "$JSON" -d '{"counter_id": 2}'
+
+# Send someone on to another service (leave counter_id out for a waiting ticket)
+curl -b bank.txt -X POST $BANK/tickets/K-053/transfer -H "$JSON" -d '{"queue_id": 2}'
+curl -b bank.txt -X PATCH $BANK/counters/2 -H "$JSON" -d '{"status": "closed"}'
 ```
 
-## 3. Create counters
+## Managers
 
 ```bash
-curl -s -X POST $BASE/counters -H "Content-Type: application/json" \
-  -d '{"name": "Desk 1", "queue_ids": [1]}'
-# {"id":1,"name":"Desk 1","status":"open","queue_ids":[1],"serving_token":null}
+curl -c boss.txt -X POST $BANK/login -H "$JSON" -d '{"username": "manager", "passcode": "demo-1234"}'
 
-curl -s -X POST $BASE/counters -H "Content-Type: application/json" \
-  -d '{"name": "Desk 2", "queue_ids": [1, 2]}'
-```
-
-## 4. Join a queue
-
-```bash
-curl -s -X POST $BASE/queues/1/tickets -H "Content-Type: application/json" \
-  -d '{"customer_ref": "alice"}'
-# {"token":"A-001","status":"waiting","position":1,"ahead":0,"eta_seconds":0, ...}
-
-curl -s -X POST $BASE/queues/1/tickets -H "Content-Type: application/json" \
-  -d '{"customer_ref": "bob"}'
-
-curl -s -X POST $BASE/queues/1/tickets -H "Content-Type: application/json" \
-  -d '{"customer_ref": "carol", "priority": "emergency"}'
-# {"token":"A-003","priority":"emergency","position":1, ...}
-
-# Same customer again while still active -> 409
-curl -s -X POST $BASE/queues/1/tickets -H "Content-Type: application/json" \
-  -d '{"customer_ref": "alice"}'
-# {"error":"duplicate_customer","message":"this customer already has an active ticket in this queue"}
-```
-
-## 5. Queue status
-
-```bash
-curl -s $BASE/queues/1/status
-# {"queue":{"id":1,"name":"Accounts","prefix":"A"},"open_counters":2,"eta_reason":null,
-#  "serving":[],
-#  "waiting":[{"token":"A-003","position":1,"priority":"emergency","eta_seconds":0},
-#             {"token":"A-001","position":2,"priority":"normal","eta_seconds":0},
-#             {"token":"A-002","position":3,"priority":"normal","eta_seconds":240}],
-#  "counters":[...],"counts":{"waiting":3,"serving":0,"served":0,"skipped":0,"cancelled":0}}
-```
-
-## 6. Call the next customer
-
-```bash
-curl -s -X POST $BASE/counters/1/next
-# {"token":"A-003","status":"serving","counter_id":1,"eta_seconds":0, ...}
-
-curl -s -X POST $BASE/counters/2/next
-# {"token":"A-001","status":"serving","counter_id":2, ...}
-
-# Calling again while still serving -> 409 counter_busy
-curl -s -X POST $BASE/counters/1/next
-```
-
-## 7. Token details (case-insensitive)
-
-```bash
-curl -s $BASE/tickets/a-002
-# {"token":"A-002","status":"waiting","position":1,"ahead":0,"eta_seconds":240, ...}  (a little less as A-003's service time elapses)
-```
-
-## 8. Close a counter mid-service
-
-```bash
-curl -s -X PATCH $BASE/counters/2 -H "Content-Type: application/json" -d '{"status": "closed"}'
-# A-001 goes back to waiting, in its original place (ahead of A-002)
-curl -s $BASE/tickets/A-001
-
-curl -s -X PATCH $BASE/counters/2 -H "Content-Type: application/json" -d '{"status": "open"}'
-```
-
-## 9. Serve
-
-```bash
-curl -s -X POST $BASE/tickets/A-003/serve -H "Content-Type: application/json" -d '{"counter_id": 1}'
-# {"token":"A-003","status":"served", ...}
-
-# Serving it again -> 409 invalid_state
-curl -s -X POST $BASE/tickets/A-003/serve -H "Content-Type: application/json" -d '{"counter_id": 1}'
-```
-
-## 10. Skip (no-show)
-
-```bash
-curl -s -X POST $BASE/counters/1/next
-# {"token":"A-001","status":"serving","counter_id":1, ...}
-
-# Wrong counter -> 409 wrong_counter
-curl -s -X POST $BASE/tickets/A-001/skip -H "Content-Type: application/json" -d '{"counter_id": 2}'
-
-curl -s -X POST $BASE/tickets/A-001/skip -H "Content-Type: application/json" -d '{"counter_id": 1}'
-# {"token":"A-001","status":"skipped", ...}
-```
-
-## 11. Cancel
-
-```bash
-curl -s -X POST $BASE/tickets/A-002/cancel
-# {"token":"A-002","status":"cancelled", ...}
-
-# Cancelling again -> 409 invalid_state
-curl -s -X POST $BASE/tickets/A-002/cancel
-```
-
-## 12. No customers / no open counter
-
-```bash
-curl -s -X POST $BASE/counters/1/next
-# {"error":"no_waiting_customers","message":"no customer is waiting in this counter's queues"}
-
-curl -s -X PATCH $BASE/counters/1 -H "Content-Type: application/json" -d '{"status": "closed"}'
-curl -s -X PATCH $BASE/counters/2 -H "Content-Type: application/json" -d '{"status": "closed"}'
-curl -s -X POST $BASE/queues/1/tickets -H "Content-Type: application/json" -d '{}'
-# {"token":"A-004","status":"waiting","position":1,"eta_seconds":null,"eta_reason":"no_open_counter", ...}
-```
-
-## 13. Delete a queue
-
-Deletes the queue and every customer in it (waiting, being served, finished).
-
-```bash
-curl -s -X DELETE $BASE/queues/2
-# {"deleted":true,"removed_customers":2}   <- waiting/serving customers that were removed
-```
-
-## 14. Delete a counter
-
-Deletes the counter and the customer it is currently serving. Close the counter first
-(`PATCH` with `"closed"`) if you would rather return that customer to the queue.
-
-```bash
-curl -s -X DELETE $BASE/counters/2
-# {"deleted":true,"removed_customers":1}
+curl -b boss.txt "$BANK/insights?hours=8"
+curl -b boss.txt "$BANK/insights/export.csv?hours=24"
+curl -b boss.txt "$BANK/events?limit=20"
+curl -b boss.txt -X POST $BANK/queues -H "$JSON" -d '{"name": "Safe deposit", "prefix": "S", "default_service_seconds": 420}'
+curl -b boss.txt -X PATCH $BANK/queues/7 -H "$JSON" -d '{"accepting": false}'
+curl -b boss.txt -X POST $BANK/counters -H "$JSON" -d '{"name": "Counter 8", "queue_ids": [1, 7]}'
+curl -b boss.txt -X DELETE $BANK/counters/8
+curl -b boss.txt -X DELETE $BANK/queues/7
+curl -b boss.txt -X POST $BANK/staff -H "$JSON" -d '{"username": "sam", "display_name": "Sam", "passcode": "a-long-passcode"}'
 ```

@@ -1,79 +1,174 @@
+"""SQLite access. Each edition has its own database file, so bank and hospital data never mix."""
 import os
 import sqlite3
-import tempfile
 from contextlib import contextmanager
 
-# Serverless hosts (Vercel) only allow writing to the temp folder.
-_default_db = os.path.join(tempfile.gettempdir(), "queueless.db") if os.environ.get("VERCEL") else "queueless.db"
-DB_PATH = os.environ.get("QUEUELESS_DB", _default_db)
+from app import config
+
 _ready: set[str] = set()
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS queues (
+# Migrations run in order; PRAGMA user_version records how many have been applied.
+# Never edit a released entry: append a new one.
+MIGRATIONS = [
+    """
+CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+INSERT INTO meta VALUES ('revision', '0');
+
+CREATE TABLE queues (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL UNIQUE,
     prefix TEXT NOT NULL UNIQUE,
+    description TEXT NOT NULL DEFAULT '',
+    location TEXT NOT NULL DEFAULT '',
+    bring TEXT NOT NULL DEFAULT '',
+    accepting INTEGER NOT NULL DEFAULT 1 CHECK (accepting IN (0, 1)),
+    default_service_seconds INTEGER NOT NULL DEFAULT 300 CHECK (default_service_seconds > 0),
     next_number INTEGER NOT NULL DEFAULT 1,
-    default_service_seconds INTEGER NOT NULL DEFAULT 300
+    number_day TEXT NOT NULL DEFAULT ''
 );
-CREATE TABLE IF NOT EXISTS counters (
+CREATE TABLE counters (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL UNIQUE,
     status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed'))
 );
-CREATE TABLE IF NOT EXISTS counter_queues (
-    counter_id INTEGER NOT NULL REFERENCES counters(id),
-    queue_id INTEGER NOT NULL REFERENCES queues(id),
+CREATE TABLE counter_queues (
+    counter_id INTEGER NOT NULL REFERENCES counters(id) ON DELETE CASCADE,
+    queue_id INTEGER NOT NULL REFERENCES queues(id) ON DELETE CASCADE,
     PRIMARY KEY (counter_id, queue_id)
-);
-CREATE TABLE IF NOT EXISTS tickets (
+) WITHOUT ROWID;
+CREATE TABLE tickets (
     id INTEGER PRIMARY KEY,
-    queue_id INTEGER NOT NULL REFERENCES queues(id),
-    number INTEGER NOT NULL,
-    token_code TEXT NOT NULL UNIQUE,
+    public_key TEXT NOT NULL UNIQUE,
+    client_key TEXT UNIQUE,
+    token_code TEXT NOT NULL,
+    business_day TEXT NOT NULL,
+    queue_id INTEGER NOT NULL REFERENCES queues(id) ON DELETE CASCADE,
+    name TEXT,
     customer_ref TEXT,
-    priority INTEGER NOT NULL DEFAULT 0 CHECK (priority IN (0, 1, 2)),
+    note TEXT,
+    red_flag INTEGER NOT NULL DEFAULT 0,
+    priority TEXT NOT NULL,
+    tier INTEGER NOT NULL DEFAULT 0,
+    due_at INTEGER NOT NULL,
     status TEXT NOT NULL CHECK (status IN ('waiting', 'serving', 'served', 'skipped', 'cancelled')),
-    counter_id INTEGER REFERENCES counters(id),
+    counter_id INTEGER REFERENCES counters(id) ON DELETE SET NULL,
     created_at INTEGER NOT NULL,
+    queued_at INTEGER NOT NULL,
     called_at INTEGER,
     completed_at INTEGER,
-    UNIQUE (queue_id, number)
+    call_count INTEGER NOT NULL DEFAULT 0,
+    delays INTEGER NOT NULL DEFAULT 0,
+    CHECK ((status = 'serving') <= (counter_id IS NOT NULL AND called_at IS NOT NULL)),
+    UNIQUE (token_code, business_day)
 );
-CREATE UNIQUE INDEX IF NOT EXISTS ux_active_customer ON tickets(queue_id, customer_ref)
+CREATE UNIQUE INDEX ux_active_customer ON tickets(queue_id, customer_ref)
     WHERE customer_ref IS NOT NULL AND status IN ('waiting', 'serving');
-CREATE INDEX IF NOT EXISTS ix_tickets_order ON tickets(queue_id, status, priority DESC, id);
-CREATE INDEX IF NOT EXISTS ix_tickets_counter ON tickets(counter_id, status);
-CREATE TABLE IF NOT EXISTS service_log (
+-- The database itself refuses to let one counter serve two people.
+CREATE UNIQUE INDEX ux_one_per_counter ON tickets(counter_id) WHERE status = 'serving';
+CREATE INDEX ix_tickets_order ON tickets(status, queue_id, tier DESC, due_at, id);
+CREATE INDEX ix_tickets_created ON tickets(created_at);
+
+CREATE TABLE service_log (
     id INTEGER PRIMARY KEY,
-    ticket_id INTEGER NOT NULL REFERENCES tickets(id),
-    queue_id INTEGER NOT NULL REFERENCES queues(id),
-    counter_id INTEGER NOT NULL REFERENCES counters(id),
-    duration_seconds INTEGER NOT NULL
+    ticket_id INTEGER NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+    queue_id INTEGER NOT NULL REFERENCES queues(id) ON DELETE CASCADE,
+    counter_id INTEGER NOT NULL REFERENCES counters(id) ON DELETE CASCADE,
+    priority TEXT NOT NULL,
+    finished_at INTEGER NOT NULL,
+    wait_seconds INTEGER NOT NULL,
+    duration_seconds INTEGER NOT NULL,
+    on_target INTEGER NOT NULL
 );
-CREATE INDEX IF NOT EXISTS ix_service_log ON service_log(counter_id, queue_id, id);
+CREATE INDEX ix_service_log ON service_log(counter_id, queue_id, id);
+CREATE INDEX ix_service_log_time ON service_log(finished_at);
+
+-- Append-only audit trail. No foreign keys: it must outlive whatever it describes.
+CREATE TABLE events (
+    id INTEGER PRIMARY KEY,
+    at INTEGER NOT NULL,
+    type TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    ticket_id INTEGER,
+    token TEXT,
+    queue_id INTEGER,
+    counter_id INTEGER,
+    detail TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX ix_events_ticket ON events(ticket_id, id);
+CREATE INDEX ix_events_counter ON events(counter_id, at);
+CREATE TRIGGER events_no_update BEFORE UPDATE ON events BEGIN SELECT RAISE(ABORT, 'events are append-only'); END;
+
+CREATE TABLE staff (
+    id INTEGER PRIMARY KEY,
+    username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    display_name TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('agent', 'manager')),
+    salt BLOB NOT NULL,
+    passcode_hash BLOB NOT NULL,
+    failed_logins INTEGER NOT NULL DEFAULT 0,
+    locked_until INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE sessions (
+    token_hash TEXT PRIMARY KEY,
+    staff_id INTEGER NOT NULL REFERENCES staff(id) ON DELETE CASCADE,
+    expires_at INTEGER NOT NULL
+);
 """
+    # Any change a screen could show bumps the revision, whichever process made it.
+    + "".join(
+        f"CREATE TRIGGER rev_{table}_{op.lower()} AFTER {op} ON {table} BEGIN "
+        "UPDATE meta SET value = value + 1 WHERE key = 'revision'; END;\n"
+        for table in ("tickets", "counters", "queues", "counter_queues")
+        for op in ("INSERT", "UPDATE", "DELETE")
+    ),
+]
 
 
-def connect(path: str | None = None) -> sqlite3.Connection:
-    conn = sqlite3.connect(path or DB_PATH, isolation_level=None, check_same_thread=False, timeout=5)
+def path_for(site_key: str) -> str:
+    return os.path.join(config.data_dir(), f"{site_key}.db")
+
+
+def connect(path: str) -> sqlite3.Connection:
+    conn = sqlite3.connect(path, isolation_level=None, check_same_thread=False, timeout=5)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA busy_timeout=5000")
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA synchronous=NORMAL")
     conn.execute("PRAGMA foreign_keys=ON")
     return conn
 
 
-def init_db(path: str | None = None) -> None:
+def init_db(path: str) -> None:
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     conn = connect(path)
     try:
-        conn.executescript(SCHEMA)
+        for version, script in enumerate(MIGRATIONS, start=1):
+            if conn.execute("PRAGMA user_version").fetchone()[0] >= version:
+                continue
+            with transaction(conn):
+                # Re-check under the write lock: another process may have just migrated.
+                if conn.execute("PRAGMA user_version").fetchone()[0] < version:
+                    for statement in _statements(script):
+                        conn.execute(statement)
+                    conn.execute(f"PRAGMA user_version = {version}")
     finally:
         conn.close()
 
 
+def _statements(script: str):
+    """Split a script into statements (executescript would commit our transaction)."""
+    buffer = ""
+    for part in script.split(";"):
+        buffer += part + ";"
+        if sqlite3.complete_statement(buffer):
+            if buffer.strip(" \n;"):
+                yield buffer
+            buffer = ""
+
+
 @contextmanager
 def transaction(conn: sqlite3.Connection):
+    """Write transaction. IMMEDIATE takes the write lock up front, so reads inside it are safe to act on."""
     conn.execute("BEGIN IMMEDIATE")
     try:
         yield conn
@@ -84,13 +179,34 @@ def transaction(conn: sqlite3.Connection):
         conn.execute("COMMIT")
 
 
-def get_conn():
-    # Create the tables once per process; serverless hosts may never run the startup hook.
-    if DB_PATH not in _ready:
-        init_db(DB_PATH)
-        _ready.add(DB_PATH)
-    conn = connect()
+@contextmanager
+def snapshot(conn: sqlite3.Connection):
+    """Read transaction, so everything in one response describes the same instant."""
+    conn.execute("BEGIN")
     try:
         yield conn
     finally:
-        conn.close()
+        conn.execute("COMMIT")
+
+
+def ensure_ready(site_key: str) -> str:
+    """Create and prepare the database once per process; serverless hosts may never run the startup hook."""
+    path = path_for(site_key)
+    if path not in _ready:
+        init_db(path)
+        from app.services import bootstrap
+
+        bootstrap.prepare(path, site_key)
+        _ready.add(path)
+    return path
+
+
+def get_meta(conn: sqlite3.Connection, key: str, default: str = "") -> str:
+    row = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+    return row[0] if row else default
+
+
+def set_meta(conn: sqlite3.Connection, key: str, value: str) -> None:
+    conn.execute(
+        "INSERT INTO meta VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", (key, value)
+    )

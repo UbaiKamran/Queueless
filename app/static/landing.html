@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QueueLess for banks, hospitals and universities</title>
+  <meta name="description" content="Take a ticket, follow your place from your phone, and get called when it is your turn.">
+  <link rel="icon" href="/static/icon-bank.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/landing.css">
+  <script type="module" src="/static/js/landing.js"></script>
+</head>
+<body>
+  <h1 class="vh">QueueLess: choose the bank, hospital or campus edition</h1>
+  <section class="half bank">
+    <div id="engraving" aria-hidden="true"></div>
+    <div class="copy">
+      <h2><a href="/bank">QueueLess Bank</a></h2>
+      <p>One tap for a ticket. Older and disabled customers are seen sooner, and nobody is left waiting forever.</p>
+      <a class="go" href="/bank">Open the bank</a>
+      <nav aria-label="Bank screens"><a href="/bank/display">Waiting room</a><a href="/bank/desk">Staff desk</a><a href="/bank/manage">Manager</a></nav>
+    </div>
+  </section>
+  <section class="half hospital">
+    <svg class="lines" viewBox="0 0 700 420" preserveAspectRatio="xMaxYMin meet" aria-hidden="true">
+      <g fill="none" stroke-width="20">
+        <path stroke="#ff9cc2" d="M500 0V30a50 50 0 0 0 50 50H700"/><path stroke="#7fe3e0" d="M410 0V90a50 50 0 0 0 50 50H700"/>
+        <path stroke="#f0dc82" d="M320 0V150a50 50 0 0 0 50 50H700"/><path stroke="#d3b8ff" d="M230 0V210a50 50 0 0 0 50 50H700"/>
+        <path stroke="#ffb88a" d="M140 0V270a50 50 0 0 0 50 50H700"/>
+      </g>
+    </svg>
+    <div class="copy">
+      <h2><a href="/hospital">QueueLess Hospital</a></h2>
+      <p>One ticket for the whole visit, from registration to pharmacy. Danger signs go straight to staff.</p>
+      <a class="go" href="/hospital">Open the hospital</a>
+      <nav aria-label="Hospital screens"><a href="/hospital/display">Waiting room</a><a href="/hospital/desk">Staff desk</a><a href="/hospital/manage">Manager</a></nav>
+    </div>
+  </section>
+  <section class="half campus">
+    <div class="cards" aria-hidden="true"><i data-tab="R"></i><i data-tab="E"></i><i data-tab="F"></i></div>
+    <div class="copy">
+      <h2><a href="/campus">QueueLess Campus</a></h2>
+      <p>See what to bring before you queue, then wait anywhere. Students with a deadline today go sooner.</p>
+      <a class="go" href="/campus">Open the campus</a>
+      <nav aria-label="Campus screens"><a href="/campus/display">Waiting room</a><a href="/campus/desk">Staff desk</a><a href="/campus/manage">Manager</a></nav>
+    </div>
+  </section>
+</body>
+</html>

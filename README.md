@@ -1,156 +1,263 @@
+<div align="center">
+
 # QueueLess
 
-A digital queue system for hospitals, banks and universities. Customers get a unique token
-instead of standing in line, staff call the next customer from their counter, and everyone
-sees a live estimate of how long the wait will be.
+**Take a ticket in one tap. Wait anywhere. Get called fairly.**
 
-Built with Python, FastAPI and SQLite. It includes a REST API (with Swagger docs) and a
-small web UI, with no build step and no internet needed.
+A live queue management system for banks, hospitals and universities.
+
+![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
+![Tests: 104 passing](https://img.shields.io/badge/tests-104%20passing-2ea44f)
+![No build step](https://img.shields.io/badge/frontend-no%20build%20step-555)
+
+[Quick start](#quick-start) · [Tour](#a-two-minute-tour) · [How it works](#how-it-works) · [API](#api) · [Tests](#tests)
+
+<img src="docs/screenshots/landing.png" alt="The QueueLess start page, with a separate design for the bank, hospital and campus editions" width="880">
+
+</div>
+
+## Why QueueLess
+
+Most queues fail people in three ways: you have to stand in them, nobody can tell you how long they
+will take, and whoever is "priority" can keep everyone else waiting forever.
+
+QueueLess fixes each one:
+
+- **Wait anywhere.** One tap gives you a ticket with no form and no sign-up. Follow it from your phone.
+- **Know how long.** Each ticket shows a realistic range, such as "13 to 20 min", based on how fast the
+  open counters are actually working.
+- **Fair by design.** Urgent people go sooner, but every person has a target wait, so nobody is forgotten.
+
+It began at the **Cloud Forge AI Hackathon '26**, built by team **We4** as a two-hour prototype. This
+is version 2: three complete editions on one engine.
+
+## One engine, three editions
+
+| Bank | Hospital | Campus |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/bank-ticket.png" alt="Bank ticket C-227, styled like a banknote" width="250"> | <img src="docs/screenshots/hospital-ticket.png" alt="Hospital ticket R-114, showing the patient's route" width="250"> | <img src="docs/screenshots/campus-ticket.png" alt="Campus ticket F-173, styled like a stamped index card" width="250"> |
+| A ticket like a banknote | One ticket across departments, drawn as a route | A stamped card that says what to bring |
+
+The editions have separate databases, staff accounts, priority rules, wording and design.
+
+| | Bank | Hospital | Campus |
+|---|---|---|---|
+| **Priority and target wait** | Assisted 5 min, Premier 10, Standard 20 | Five triage levels, from "Immediate" to "Non-urgent" | Access 5 min, Deadline today 10, Standard 30 |
+| **Who decides** | Customers can ask for Assisted; staff set Premier | Only staff can triage | Students can ask; staff can overrule |
+| **Optional second tap** | "I need to be seen sooner" | "I feel seriously unwell", which alerts staff at once | "My deadline is today" |
 
 ## Features
 
-- **Multiple queues**, each with its own prefix, so tokens look like `A-001`, `L-014`.
-- **Multiple counters**; each counter serves one or more queues and only calls from those.
-- **Unique tokens**, even when many people join at the same moment.
-- **Serve, skip (no-show) or cancel** a customer; duplicate processing is impossible.
-- **Wait-time estimates** based on the people ahead and each counter's real average service time.
-- **Live updates:** positions and estimates change when customers or counters change state.
-- **Priority:** emergency, then special, then normal; first come first served within each.
-- **Web UI:** customer, staff, wall display board and setup screens.
-- **Swagger docs** at `/docs`, and data saved in a SQLite database.
+**For visitors**
+- One-tap tickets, with a QR code to move the ticket to another phone
+- Live position and expected wait
+- Ask for more time or cancel from the ticket page
+- Self-service kiosk mode
+
+**For staff**
+- Keyboard shortcuts to call, recall, finish, mark a no-show or transfer
+- Transfers that keep the same ticket from one department to the next
+- No-shows can go back in line for 30 minutes
+
+**For managers**
+- Advice on which counter to open next, and how much time it would save
+- Average waits, targets met, and who is likely to miss theirs
+- CSV export and an append-only activity log
+
+**For the waiting room**
+- A large display that updates itself, with optional voice calls
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/hospital-display.png" alt="Hospital waiting-room screen showing the tickets being called and coming up"></td>
+    <td width="50%"><img src="docs/screenshots/bank-desk.png" alt="Bank staff desk with the next customer and the line"></td>
+  </tr>
+  <tr>
+    <td align="center">Waiting-room screen</td>
+    <td align="center">Staff desk</td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/screenshots/bank-manage.png" alt="Manager page recommending which desk to open, with figures and a chart of the day"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">Manager page, recommending the next counter to open</td>
+  </tr>
+</table>
+
+<sub>Screenshots show the built-in sample data. All names are made up.</sub>
 
 ## Quick start
 
-Requires **Python 3.11 or newer**. Run these in a terminal from the project folder.
+You need Python 3.11 or newer.
+
+```
+git clone https://github.com/UbaiKamran/Queueless-by-We4.git queueless
+cd queueless
+```
 
 **Windows (PowerShell)**
+
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements.txt
-.\.venv\Scripts\python -m uvicorn app.main:app --reload
+.\.venv\Scripts\python -m app
 ```
 
 **macOS / Linux**
+
 ```bash
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m uvicorn app.main:app --reload
+.venv/bin/python -m app
 ```
 
-Then open:
+Open <http://127.0.0.1:8000>. The first start loads a sample day into each edition.
 
-| URL | What |
+| Screen | Address (`bank`, `hospital` or `campus`) |
 |---|---|
-| http://127.0.0.1:8000/ | Web UI (redirects to `/ui`) |
-| http://127.0.0.1:8000/docs | Swagger API docs, with a "Try it out" button on every endpoint |
+| Take a ticket | `/bank` |
+| Self-service kiosk | `/bank?kiosk` |
+| Waiting-room screen | `/bank/display` |
+| Staff desk | `/bank/desk` |
+| Manager | `/bank/manage` |
 
-The virtual environment and install steps are needed only the first time. After that, only
-the last command is needed. Stop the server with `Ctrl+C`.
+**Demo sign-in:** use the one-tap buttons, or `agent` / `manager` with passcode `demo-1234`.
 
-**Port 8000 already in use?** Add `--port 8001` to the last command and use that port in the URLs.
+## A two-minute tour
 
-**Database:** saved to `queueless.db` in the project folder. Delete that file to start fresh,
-or set the `QUEUELESS_DB` environment variable to use another path.
+1. Open `/hospital/display` in one window and `/hospital/desk` in another. Sign in as an agent and
+   choose **Room 1**.
+2. On `/hospital`, tap **Urgent care**. That is the ticket. Tap **I feel seriously unwell** and it jumps
+   to the top of the desk, marked for assessment.
+3. At the desk, press **Triage** and set a level. Then <kbd>D</kbd> finishes the current visit and
+   <kbd>N</kbd> calls the next. The phone and the waiting-room screen change by themselves.
+4. Press <kbd>T</kbd> to send the patient to Pharmacy. Same ticket, next stop on their route.
+5. On `/bank/manage`, see which counter to open next and why. Press **Simulate a busy day** to watch
+   everything move.
 
-## Deploying to Vercel (demo only)
-
-The repo includes `index.py` and `vercel.json`, so Vercel can run it. Upload those two files
-along with `app/` and `requirements.txt` (the file must be named exactly `requirements.txt`).
-On Vercel the database lives in the temporary folder, so **data can disappear** when the
-function restarts, and separate instances do not share data. That is fine for a quick demo,
-but for real use run it on a normal server or switch to a hosted database (Postgres). For
-judging, running locally with the steps above is the most reliable.
-
-## Try it in 30 seconds
-
-1. Start the server and open http://127.0.0.1:8000/.
-2. Go to the **Setup** tab and click **Load demo data**.
-3. In **Customer**, pick a queue and click **Get Token**.
-4. In **Staff**, pick a counter and click **Call Next**, then **Done**.
-5. Open **Display Board** to see what a waiting-room screen would show.
-
-Or run a scripted walkthrough that prints each step (server must be running; use a second terminal):
-
-```powershell
-.\.venv\Scripts\python demo.py
-```
-
-## Web UI
-
-| Tab | What it does |
-|---|---|
-| **Customer** | Pick a queue, optional name and priority, then **Get Token**. Shows the token, position and estimated wait. A "Track a token" box follows any token live. |
-| **Staff** | Pick a counter. **Call Next**, then **Done**, **Skip** or **Cancel** for the current customer. Open or close the counter. Shows the next customers in line. |
-| **Display Board** | Dark, large-text screen: who is being served at which counter, and the next 5 tokens per queue. Refreshes every 2 seconds. |
-| **Setup** | Create queues and counters, delete them (two-click confirm), or **Load demo data**. |
-
-## API
-
-Every error looks like `{"error": "<code>", "message": "<text>"}`. Tokens in URLs are
-case-insensitive (`a-001` works). Full interactive docs: `/docs`.
-
-| Method | Path | Purpose |
-|---|---|---|
-| POST | `/queues` | Create a queue: `name`, `prefix` (1-4 letters), optional `default_service_seconds` (default 300) |
-| GET | `/queues` | List queues |
-| DELETE | `/queues/{id}` | Delete a queue and every customer in it |
-| POST | `/queues/{id}/tickets` | Join a queue: optional `customer_ref`, `priority`. Returns token, position, estimate |
-| GET | `/queues/{id}/status` | Waiting list with positions and estimates, serving, counters, counts |
-| POST | `/counters` | Create a counter: `name`, `queue_ids` (at least one). Starts open |
-| GET | `/counters` | List counters |
-| PATCH | `/counters/{id}` | `{"status": "open" or "closed"}` |
-| DELETE | `/counters/{id}` | Delete a counter and the customer it is serving |
-| POST | `/counters/{id}/next` | Call the next eligible customer |
-| POST | `/tickets/{token}/serve` | `{"counter_id": n}`: mark served |
-| POST | `/tickets/{token}/skip` | `{"counter_id": n}`: mark skipped (no-show) |
-| POST | `/tickets/{token}/cancel` | Cancel a waiting or serving ticket |
-| GET | `/tickets/{token}` | Status, position, estimate, counter |
-| GET | `/health` | Health check |
-
-`API_EXAMPLES.md` has a ready-to-run `curl` command for every endpoint, in demo order.
-On Windows PowerShell use `curl.exe` instead of `curl`.
+For a scripted version through the API, keep the server running and run `demo.py` with the same Python
+in a second terminal.
 
 ## How it works
 
-**Unique tokens.** Each queue keeps a counter. Joining reads it, creates the ticket and
-increments it in one database transaction, so two people can never get the same number.
-
-**No double processing.** Every status change is one conditional update
-(`UPDATE ... WHERE status = <expected>`). If another request got there first, nothing changes
-and the caller gets a `409`. Two counters can never call the same customer.
-
-**Ticket life cycle**
-
-```
-waiting --call next--> serving --serve--> served
-   |                      |-----skip----> skipped
-   |                      |----cancel---> cancelled
-   |----cancel----------> cancelled
-serving --counter closes--> waiting   (keeps its original place in line)
+```mermaid
+flowchart LR
+    V[Visitor phone or kiosk] --> API
+    D[Waiting-room screen] --> API
+    S[Staff desk] --> API
+    M[Manager] --> API
+    API[FastAPI routers] --> T[Tickets: state changes]
+    API --> E[Engine: order, estimates, advice]
+    T --> DB[(One SQLite file per edition)]
+    E --> DB
+    DB -- revision number --> L[Server-sent events]
+    L -. something changed, refetch .-> V & D & S & M
 ```
 
-**Order** is priority first (emergency, special, normal), then arrival time. A customer sent
-back by a closing counter returns to their original place.
+### Who is next
 
-**Wait-time estimate.** For each open counter serving the queue, the system knows when it will
-be free (time left on its current customer, or 0 if idle) and its average service time (its last
-10 services, or the queue's default if there is no history yet). People ahead are handed, in
-order, to whichever counter frees up first; your estimate is when the next counter frees up
-after that.
+Strict priority starves people: with a steady flow of urgent arrivals, everyone else waits forever.
+QueueLess gives each class a **target wait** and calls the **earliest deadline** (arrival + target)
+first. An assisted bank customer overtakes someone who has just arrived, but not someone who has
+already waited 16 minutes.
 
-| Situation | Estimate |
+That would be wrong for life-threatening cases, so triage levels 1 and 2 sit in absolute tiers that
+always go first. The whole rule is one index: `tier DESC, due_at, id`.
+
+### Wait estimates
+
+Each read plays the floor forward. Whenever a counter frees up, it takes the first person in calling
+order from the services it covers, at that counter's own recent pace (its last 10 visits, or the
+service default). All queues are simulated together, so a counter shared by two services is never
+counted twice. Running it again at a quick and a slow pace gives the range people see.
+
+Positions and estimates are never stored, so they cannot go stale.
+
+### Which counter to open
+
+The manager's advice uses the same simulation. It replays the floor once per closed counter and
+suggests the one that helps most, putting services nobody covers first.
+
+### No ticket handled twice
+
+- Every state change is one conditional `UPDATE ... WHERE status = <expected>` in a `BEGIN IMMEDIATE`
+  transaction. Whoever comes second gets a `409`.
+- A unique index makes the database itself refuse two people at one counter.
+- Joining accepts an `Idempotency-Key`, so a double tap or a retry returns the same ticket.
+
+```mermaid
+stateDiagram-v2
+    [*] --> waiting: join
+    waiting --> serving: call
+    serving --> served: done
+    serving --> skipped: no-show
+    serving --> waiting: send to another service
+    skipped --> waiting: back in line, within 30 min
+    waiting --> cancelled: cancel
+    serving --> cancelled: cancel
+    served --> [*]
+    cancelled --> [*]
+```
+
+### Live screens
+
+Database triggers bump a revision number on every visible change. Screens listen over server-sent
+events and refetch when it moves, whichever process made the change. They also refresh every 15
+seconds, so they keep working if the stream is blocked.
+
+### Privacy and security
+
+- Tickets have a random secret link. Knowing "C-014" lets nobody see or cancel it.
+- Public screens show ticket numbers only. Names and notes are visible to signed-in staff.
+- Passcodes are salted scrypt hashes. Five wrong tries lock an account for five minutes.
+- Sessions use HttpOnly, SameSite=Strict cookies. A session from one edition is useless in the others.
+- The activity log is append-only and never contains names.
+
+## Tech stack
+
+| Layer | Choice | Why |
+|---|---|---|
+| Backend | Python, FastAPI, Pydantic v2 | Typed requests and automatic API docs |
+| Database | SQLite through the standard library | Nothing to install; safety rules live in plain SQL |
+| Frontend | Plain ES modules and CSS | No build step, no CDN; works offline apart from `/docs` |
+| Live updates | Server-sent events | One-way updates without WebSocket complexity |
+| Tests | pytest, with real threads | Races are tested, not assumed |
+
+## API
+
+Interactive docs are at `/docs`, and [API_EXAMPLES.md](API_EXAMPLES.md) has `curl` commands. All paths
+start with `/api/bank`, `/api/hospital` or `/api/campus`. Errors are always
+`{"error": "<code>", "message": "<text>"}`.
+
+<details>
+<summary><strong>All endpoints</strong></summary>
+
+| Who | Endpoints |
 |---|---|
-| 1 idle counter, 5 min average, 2 people ahead | 10 min |
-| 2 idle counters, 4 people ahead | 10 min |
-| One counter idle, nobody ahead | 0 (served right away) |
-| A fast and a slow counter | The fast one takes more customers |
-| No open counter | no estimate (`null`, reason `no_open_counter`) |
+| Anyone | `GET /config` `/queues` `/queues/{id}/status` `/board` `/stream`; `POST /queues/{id}/tickets` |
+| Ticket holder | `GET /track/{key}` `/track/{key}/qr.svg`; `POST /track/{key}/sooner` `/delay` `/cancel` |
+| Staff | `POST /login` `/logout`; `GET /me` `/counters` `/counters/{id}/desk` `/tickets/{token}`; `PATCH /counters/{id}`; `POST /counters/{id}/next`; `POST /tickets/{token}/serve` `/skip` `/recall` `/restore` `/transfer` `/priority` `/cancel` |
+| Manager | `POST /queues` `/counters` `/staff`; `PATCH /queues/{id}` `/config`; `DELETE /queues/{id}` `/counters/{id}` `/staff/{id}`; `GET /staff` `/insights` `/insights/export.csv` `/events` |
 
-Positions and estimates are **calculated on every read, never stored**, so they are always
-consistent with the current queue without any update code.
+</details>
 
-**Limits of the estimate:** it assumes steady service times, and a counter shared by several
-queues is treated as fully available to each of them.
+## Settings
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `QUEUELESS_DEMO` | `1` | `0` turns off sample data, the demo sign-in and the demo tools |
+| `QUEUELESS_ADMIN_PASSCODE` | random, printed once | First manager's passcode when demo mode is off |
+| `QUEUELESS_DATA_DIR` | `data` | Folder for `bank.db`, `hospital.db` and `campus.db` |
+| `QUEUELESS_PUBLIC_URL` | address of the request | Address inside ticket QR codes |
+
+> [!IMPORTANT]
+> Set `QUEUELESS_DEMO=0` before the first real start, because the demo passcode is public. A database
+> already created in demo mode keeps its demo accounts, so start with an empty data folder.
+
+**Try it with a phone on the same Wi-Fi:** run `python -m app --host 0.0.0.0` and set
+`QUEUELESS_PUBLIC_URL` to your computer's address, such as `http://192.168.1.20:8000`.
 
 ## Tests
 
@@ -158,71 +265,40 @@ queues is treated as fully available to each of them.
 .\.venv\Scripts\python -m pytest -q
 ```
 
-49 tests, including:
-
-- 30 people joining at the same moment get 30 unique, sequential tokens.
-- 5 counters calling at once for 1 waiting customer: exactly one wins.
-- Serving or cancelling twice returns `409`.
-- Estimates update when a second counter opens, a customer cancels, or the only counter closes.
-- Priority order: emergency, then special, then normal, first come first served within each.
-- A counter closing mid-service returns the customer to their original place.
-- Deleting queues and counters cleans up everything related.
-
-The concurrency tests run real threads, each with its own database connection.
-
-## Edge cases handled
-
-| Case | Result |
-|---|---|
-| Counter already serving calls next | `409 counter_busy` |
-| Nobody waiting in the counter's queues | `404 no_waiting_customers` |
-| Closed counter calls next | `409 counter_closed` |
-| Serve, skip or cancel a ticket that is already finished | `409 invalid_state` |
-| Serve or skip from a counter that did not call the ticket | `409 wrong_counter` |
-| Same `customer_ref` twice in one queue while active | `409 duplicate_customer` (no token number is wasted) |
-| Same customer in another queue, or rejoining after being finished | allowed |
-| No open counter for a queue | estimate `null`, reason `no_open_counter` |
-| No service history yet | uses the queue's default service time |
-| Customer takes longer than average | remaining time stops at 0, never negative |
-| Unknown queue, counter or token | `404` |
-| Empty name, bad prefix, invalid priority, empty `queue_ids`, bad JSON | `400 validation_error` |
-| Duplicate queue name, prefix or counter name | `409` |
-| Deleting a queue or counter | its customers are deleted with it |
+104 tests. The concurrency ones use real threads with separate connections: 30 people joining at once,
+five counters calling one person, and finish, no-show and transfer racing for the same ticket.
 
 ## Project structure
 
 ```
-index.py             entry point for Vercel
-vercel.json          Vercel configuration
 app/
-  main.py            app setup, UI and static routes
-  db.py              database connections, schema, transactions
-  errors.py          uniform error responses
-  schemas.py         request and response models
-  routers/           thin HTTP layer (queues, counters, tickets)
-  services/          all the logic (tokens, state changes, estimates, status views)
-  static/            web UI: index.html, style.css, app.js
-tests/               pytest suite
-demo.py              scripted walkthrough against a running server
-API_EXAMPLES.md      curl examples for every endpoint
+  sites.py        what differs between the editions: priorities, targets, wording
+  services/       engine.py (order, estimates, advice), tickets.py (state machine), insights.py, ...
+  routers/        public.py, desk.py, manage.py (by role) and pages.py (HTML)
+  live.py         server-sent events
+  db.py           connections, migrations, transactions
+  static/         one script per screen, a shared base stylesheet and one per edition
+tests/            pytest suite
+docs/             screenshots
+demo.py           scripted walkthrough
+index.py          entry point for Vercel
 ```
 
-## Assumptions
+## Assumptions and limits
 
-- Prefixes are stored in uppercase. Numbers are padded to 3 digits and keep growing past 999.
-- There is no login: anyone can cancel a ticket, but serve and skip must come from the counter
-  that called it.
-- Skipped and cancelled customers do not count toward average service times, so no-shows do
-  not distort estimates.
-- Priorities are strict, so constant emergencies can starve normal customers (see "next steps").
-- A counter is tied to its queues when created. Deleting a queue removes it from its counters.
-- One SQLite file is enough for a single site. If the database stays busy for over 5 seconds,
-  the API returns `503 database_busy` instead of failing.
+- **Not a medical device.** Triage levels follow the common five-level pattern with example targets.
+  A hospital must set its own and have clinicians approve them.
+- Token numbers restart each day. Tickets still waiting after 16 hours are cancelled.
+- Someone sent on from a counter gets half the usual target, because they have already waited once.
+- Estimates cannot foresee future arrivals; a rush of urgent cases will lengthen them.
+- Deleting a counter returns its current ticket to the line. Deleting a queue deletes its tickets.
+- SQLite suits one site on one server. Several sites would need Postgres.
+- On Vercel (`index.py`, `vercel.json`) data sits in a temporary folder and can vanish, so use it for
+  demos only.
 
-## What I would add next
+## Credits
 
-- Push updates to screens (Server-Sent Events or WebSockets) instead of 2-second polling.
-- Recall: bring a skipped customer back to the front within a grace period.
-- Priority aging, so long-waiting normal customers are eventually promoted.
-- Login for staff, and Postgres for multi-site deployments. The conditional-update pattern
-  carries over unchanged.
+Built by team **We4** at the Cloud Forge AI Hackathon '26.
+
+Fonts: Besley, Public Sans, Atkinson Hyperlegible Next, Schibsted Grotesk and Courier Prime, under the
+SIL Open Font License (texts in [`app/static/fonts`](app/static/fonts)).

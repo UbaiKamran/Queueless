@@ -1,0 +1,52 @@
+@font-face { font-family: Besley; src: url(/static/fonts/besley.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: "Public Sans"; src: url(/static/fonts/public-sans.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: Atkinson; src: url(/static/fonts/atkinson.woff2) format("woff2"); font-weight: 200 800; font-display: swap; }
+@font-face { font-family: Schibsted; src: url(/static/fonts/schibsted.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: "Courier Prime"; src: url(/static/fonts/courier-prime-bold.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+*, *::before, *::after { box-sizing: border-box; margin: 0; }
+body { display: grid; grid-template-columns: repeat(3, 1fr); min-height: 100dvh; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.half { position: relative; overflow: hidden; display: flex; align-items: flex-end; padding: clamp(24px, 3.2vw, 60px); min-height: 50dvh; }
+.copy { position: relative; max-width: 28rem; min-height: 330px; font-size: 1.125rem; line-height: 1.5; }
+h2 { font-size: clamp(2.3rem, 3.5vw, 3.8rem); line-height: 1; margin-bottom: 20px; }
+a { color: inherit; text-underline-offset: 4px; }
+h2 a { text-decoration: none; }
+.go { display: inline-block; margin: 28px 0 22px; padding: 15px 26px; font-weight: 700; text-decoration: none; }
+nav { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+:focus-visible { outline: 3px solid #e08a00; outline-offset: 3px; }
+
+.bank { background: #e6eee8; color: #10261f; font-family: "Public Sans", system-ui, sans-serif; }
+.bank h2 { font-family: Besley, Georgia, serif; font-weight: 600; }
+.bank .go { background: #0c4a3a; color: #f2f8f4; border-radius: 3px; }
+.bank .go:hover { background: #07352a; }
+#engraving { position: absolute; inset: 0; color: #0c4a3a; }
+.rosette { position: absolute; fill: none; stroke: currentColor; }
+.rosette:first-child { width: 760px; left: -250px; top: -380px; stroke-width: .28; opacity: .6; animation: turn 240s linear infinite; }
+.rosette:last-child { width: 320px; right: -110px; top: 40px; color: #b3260f; stroke-width: .3; opacity: .5; animation: turn 180s linear infinite reverse; }
+@keyframes turn { to { transform: rotate(360deg); } }
+
+.hospital { background: #2337c6; color: #fff; font-family: Atkinson, Verdana, sans-serif; }
+.hospital h2 { font-weight: 750; letter-spacing: -.02em; }
+.hospital .go { background: #fff; color: #17258f; border-radius: 8px; }
+.hospital .go:hover { background: #dfe6f5; }
+.lines { position: absolute; inset: 0 0 auto auto; width: 100%; height: min(420px, 46%); }
+.lines path { stroke-dasharray: 1400; animation: draw 1.6s cubic-bezier(.5, 0, .2, 1) both; }
+.lines path:nth-child(2) { animation-delay: .1s; } .lines path:nth-child(3) { animation-delay: .2s; }
+.lines path:nth-child(4) { animation-delay: .3s; } .lines path:nth-child(5) { animation-delay: .4s; }
+@keyframes draw { from { stroke-dashoffset: 1400; } to { stroke-dashoffset: 0; } }
+.campus { background: #f6bd45; color: #2a1433; font-family: Schibsted, system-ui, sans-serif; }
+.campus h2 { font-weight: 800; letter-spacing: -.03em; }
+.campus .go { background: #4b1e5e; color: #fff; border-radius: 5px; }
+.campus .go:hover { background: #351143; }
+.cards i { position: absolute; width: 82%; height: 250px; right: -8%; top: 6%; border-radius: 0 6px 6px 6px; box-shadow: 0 2px 0 #b97f12, 0 -1px 0 #cfa24a, -1px 0 0 #cfa24a;
+  background: linear-gradient(#d2344a, #d2344a) 0 54px / 100% 3px no-repeat, repeating-linear-gradient(#fff 0 27px, #c3d3ec 27px 28px); animation: rise .9s cubic-bezier(.2, .8, .2, 1) both; }
+.cards i::before { content: attr(data-tab); position: absolute; top: -34px; left: 0; width: 88px; height: 35px; background: #fff; border-radius: 6px 6px 0 0; box-shadow: 0 -1px 0 #cfa24a, -1px 0 0 #cfa24a, 1px 0 0 #cfa24a; font: 700 1.7rem/1.45 "Courier Prime", monospace; font-style: normal; text-align: center; color: #7a2467; }
+.cards i:nth-child(2) { top: calc(6% + 62px); right: -2%; animation-delay: .1s; } .cards i:nth-child(2)::before { left: 34%; }
+.cards i:nth-child(3) { top: calc(6% + 124px); right: 4%; animation-delay: .2s; } .cards i:nth-child(3)::before { left: auto; right: 12%; }
+@keyframes rise { from { transform: translateY(40px); opacity: 0; } }
+@media (max-width: 960px) { body { grid-template-columns: 1fr; } .copy { min-height: 0; } .cards i { height: 110px; }
+  .cards i:nth-child(1) { top: 44px; } .cards i:nth-child(2) { top: 92px; } .cards i:nth-child(3) { top: 140px; } .half.campus { padding-top: 285px; }
+   .half { padding-top: 210px; }
+  .rosette:first-child { width: 420px; left: -110px; top: -230px; } .rosette:last-child { width: 200px; right: -50px; top: 0; }
+  .hospital .lines { height: 170px; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }

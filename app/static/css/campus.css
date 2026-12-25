@@ -1,0 +1,52 @@
+/* Campus edition: the library card catalogue. White index cards with a red rule and faint blue
+   lines on marigold board, and ticket numbers struck like a date stamp. */
+@font-face { font-family: Schibsted; src: url(/static/fonts/schibsted.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: "Courier Prime"; src: url(/static/fonts/courier-prime-bold.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+:root {
+  --display: Schibsted, system-ui, sans-serif; --text: Schibsted, system-ui, sans-serif; --heavy: 750; --radius: 5px;
+  --bg: #efecf3; --surface: #fff; --tint: #e6dfec; --ink: #2a1433; --muted: #5e4a66; --line: #d8cfdf; --edge: #9a88a4;
+  --primary: #4b1e5e; --primary-deep: #351143; --on-primary: #fff; --focus: #0a63c9; --veil: rgb(42 20 51 / .65);
+  --serial: #7a2467; --bad: #b01832; --bad-tint: #fbe5e8;
+  --series-1: #7b3fa0; --series-2: #b8650a; --rule: #d2344a; --blue-line: #c3d3ec;
+  --board: #2e1239; --board-ink: #fff; --board-muted: #cdb5d8; --board-line: #5a3768; --board-token: #ffd069;
+  --board-hot: #f6bd45; --board-hot-ink: #2a1433; --board-hot-token: #2a1433;
+}
+/* this typeface widens punctuation along with tabular figures, so only number columns use them */
+body { font-variant-numeric: normal; }
+.num, [data-since] { font-variant-numeric: tabular-nums; }
+.token, .next-row .toks { font-family: "Courier Prime", Courier, monospace; font-weight: 700; letter-spacing: -.04em; }
+/* visitors get the marigold board; staff work on a calm neutral */
+[data-view=home], [data-view=ticket] { --bg: #f6bd45; --muted: #57394f; }
+[data-view=home] dialog, .due-card, .service { --muted: #5e4a66; }
+
+.services { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px 22px; padding: 14px 0 60px; }
+.services li { display: grid; }
+.service { position: relative; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; padding: 16px 18px 14px; border: 0; border-radius: 0 6px 6px 6px; box-shadow: 0 2px 0 #b97f12; transition: transform .18s; }
+.service:hover:not(:disabled) { transform: translateY(-6px); }
+/* tabs step across the row, as in a drawer */
+.call-no { position: absolute; top: -26px; left: 0; height: 27px; min-width: 74px; padding: 5px 14px 0; background: var(--surface); border-radius: 6px 6px 0 0; font: 700 1.25rem/1.1 "Courier Prime", monospace; color: var(--serial); text-align: center; }
+li:nth-child(3n+2) .service, li:nth-child(3n) .service { border-top-left-radius: 6px; }
+li:nth-child(3n+2) .call-no { left: 34%; } li:nth-child(3n) .call-no { left: auto; right: 14px; }
+.service .name { font: 750 1.4rem/1.2 var(--display); padding-bottom: 9px; border-bottom: 2px solid var(--rule); }
+.ruled { display: grid; }
+.ruled > span { border-bottom: 1px solid var(--blue-line); padding: 7px 0 6px; line-height: 1.35; }
+.ruled em { font-style: normal; color: var(--muted); margin-right: 5px; }
+.service .wait { margin-top: auto; padding-top: 14px; font-size: 1.2rem; font-weight: 700; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.service .wait small { font: 400 .95rem var(--text); color: var(--muted); }
+
+/* the ticket: a date-due card */
+.due-card { background: var(--surface); padding: 22px 24px 26px; margin: 4px 0 22px; border-radius: 6px; box-shadow: 0 3px 0 #b97f12; }
+.due-head { border-bottom: 2px solid var(--rule); padding-bottom: 12px; }
+.due-head h1 { font-size: 1.5rem; } .due-head p { color: var(--muted); }
+.stamp { display: inline-grid; justify-items: center; margin: 26px 0 24px 4px; padding: 14px 20px 10px; border: 4px solid var(--serial); border-radius: 8px; color: var(--serial); transform: rotate(-3deg); }
+.stamp .token { font-size: clamp(3.4rem, 17vw, 5.2rem); line-height: .95; }
+.stamp span:last-child { font-size: .9rem; font-weight: 600; }
+.due-lines { margin-top: 24px; } .due-lines td, .due-lines th { border: 0; border-bottom: 1px solid var(--blue-line); padding: 8px 10px 7px 0; height: 38px; }
+.due-lines td:nth-child(2) { white-space: nowrap; }
+.slip-foot { display: flex; gap: 20px; align-items: center; margin-top: 22px; }
+[data-view=ticket] .note { background: #fff; }
+[data-view=ticket] .quiet.danger { color: #8a1026; }
+.tag.access { background: var(--primary); border-color: var(--primary); color: #fff; }
+.tag.deadline { background: #ffe0e4; border-color: var(--rule); color: #8a1026; }
+@media (max-width: 960px) { .services { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 620px) { .services { grid-template-columns: 1fr; gap: 38px; } }

@@ -4,7 +4,7 @@ from tests.helpers import join, make_counter, make_queue
 def test_delete_idle_counter(client):
     q = make_queue(client)
     c = make_counter(client, "Desk 1", [q["id"]])
-    assert client.delete(f"/counters/{c['id']}").json() == {"deleted": True, "removed_customers": 0}
+    assert client.delete(f"/counters/{c['id']}").json() == {"deleted": True, "returned_to_line": 0}
     assert client.get("/counters").json() == []
     assert client.post(f"/counters/{c['id']}/next").status_code == 404
     assert client.patch(f"/counters/{c['id']}", json={"status": "closed"}).status_code == 404
@@ -16,15 +16,15 @@ def test_delete_unknown_counter_404(client):
     assert (r.status_code, r.json()["error"]) == (404, "counter_not_found")
 
 
-def test_delete_removes_the_customer_being_served(client):
+def test_delete_returns_the_customer_being_served_to_the_line(client):
     q = make_queue(client)
     c = make_counter(client, "Desk 1", [q["id"]])
     join(client, q["id"])
     join(client, q["id"])
     client.post(f"/counters/{c['id']}/next")  # A-001 serving
     r = client.delete(f"/counters/{c['id']}")
-    assert (r.status_code, r.json()["removed_customers"]) == (200, 1)
-    assert client.get("/tickets/A-001").status_code == 404
+    assert (r.status_code, r.json()["returned_to_line"]) == (200, 1)
+    assert client.get("/tickets/A-001").json()["position"] == 1
     t = client.get("/tickets/A-002").json()  # waiting customers are not affected
     assert (t["status"], t["eta_reason"]) == ("waiting", "no_open_counter")
     assert client.get(f"/queues/{q['id']}/status").json()["counts"]["serving"] == 0
