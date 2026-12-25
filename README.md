@@ -93,8 +93,8 @@ The editions have separate databases, staff accounts, priority rules, wording an
 You need Python 3.11 or newer.
 
 ```
-git clone https://github.com/UbaiKamran/Queueless-by-We4.git queueless
-cd queueless
+git clone https://github.com/UbaiKamran/Queueless.git
+cd Queueless
 ```
 
 **Windows (PowerShell)**
